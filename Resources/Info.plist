@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>PopChat</string>
+  <key>CFBundleDisplayName</key><string>PopChat</string>
+  <key>CFBundleIdentifier</key><string>app.popchat.PopChat</string>
+  <key>CFBundleExecutable</key><string>PopChat</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>Chat sites use the microphone for voice input when you ask them to.</string>
+  <key>NSCameraUsageDescription</key><string>Chat sites use the camera when you ask them to (e.g. taking a photo to upload).</string>
+</dict>
+</plist>
