@@ -68,7 +68,8 @@ struct TabRecord: Codable, Equatable {
 struct AppSettings: Codable, Equatable {
     var hotkey: HotKeySpec = .default
     var hideOnFocusLoss: Bool = true
-    var globalProviderShortcuts: Bool = false
+    /// ⌥1–⌥4 from any app: ChatGPT, Claude, Gemini, Grok.
+    var providerHotkeys: Bool = true
     var animate: Bool = false
     var memoryMode: MemoryMode = .balanced
     var blockTrackers: Bool = true
@@ -78,7 +79,7 @@ struct AppSettings: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         hotkey = (try? c.decode(HotKeySpec.self, forKey: .hotkey)) ?? .default
         hideOnFocusLoss = (try? c.decode(Bool.self, forKey: .hideOnFocusLoss)) ?? true
-        globalProviderShortcuts = (try? c.decode(Bool.self, forKey: .globalProviderShortcuts)) ?? false
+        providerHotkeys = (try? c.decode(Bool.self, forKey: .providerHotkeys)) ?? true
         animate = (try? c.decode(Bool.self, forKey: .animate)) ?? false
         memoryMode = (try? c.decode(MemoryMode.self, forKey: .memoryMode)) ?? .balanced
         blockTrackers = (try? c.decode(Bool.self, forKey: .blockTrackers)) ?? true

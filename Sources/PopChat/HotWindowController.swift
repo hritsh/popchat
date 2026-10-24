@@ -261,11 +261,21 @@ final class HotWindowController: NSObject, ChatTabHost, NSWindowDelegate {
         if !window.isVisible { show() }
     }
 
-    /// ⌥1…⌥4: jump to that provider's conversations (repeat to cycle through them); opens one if none exist.
-    func jumpToProvider(_ p: Provider) {
+    /// ⌥1…⌥4 from anywhere: open PopChat on that provider's most recent conversation (opening one if
+    /// none exist). Pressing it again while that provider is showing hides the window.
+    func providerHotkey(_ p: Provider) {
+        if window.isVisible && window.isKeyWindow && currentTab?.provider == p { hide(); return }
+        let wasShown = window.isVisible && window.isKeyWindow
+        if !wasShown { show() }
+        jumpToProvider(p, cycleIfCurrent: false)
+    }
+
+    /// Jump to that provider's conversations; with `cycleIfCurrent`, repeat presses cycle through them.
+    func jumpToProvider(_ p: Provider, cycleIfCurrent: Bool = true) {
         let matches = tabs.indices.filter { tabs[$0].provider == p }
         if matches.isEmpty { newChat(p); return }
         if let cur = currentTab, cur.provider == p {
+            guard cycleIfCurrent else { return }
             let next = matches.first { $0 > selected } ?? matches[0]
             select(next)
         } else {
@@ -401,14 +411,12 @@ final class HotWindowController: NSObject, ChatTabHost, NSWindowDelegate {
         let settings = Store.shared.state.settings
         toggleHotKey = HotKeyCenter.shared.register(settings.hotkey) { [weak self] in self?.toggle() }
         hotkeyRegistered = toggleHotKey != nil
-        if settings.globalProviderShortcuts {
+        if settings.providerHotkeys {
             let codes = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4]
             for (i, code) in codes.enumerated() {
                 let p = Provider.chatProviders[i]
                 if let id = HotKeyCenter.shared.register(HotKeySpec(keyCode: UInt32(code), carbonModifiers: UInt32(optionKey)), handler: { [weak self] in
-                    guard let self else { return }
-                    if !self.window.isVisible || !NSApp.isActive { self.show() }
-                    self.jumpToProvider(p)
+                    self?.providerHotkey(p)
                 }) { providerHotKeys.append(id) }
             }
         }
@@ -431,7 +439,7 @@ final class HotWindowController: NSObject, ChatTabHost, NSWindowDelegate {
         if code == kVK_Tab && f == [.control, .shift] { cycle(-1); return true }
 
         if let d = digits.firstIndex(of: code) {
-            if f == [.option], d < 4 { jumpToProvider(Provider.chatProviders[d]); return true }
+            if f == [.option], d < 4 { providerHotkey(Provider.chatProviders[d]); return true }
             if f == [.option, .shift], d < 4 { newChat(Provider.chatProviders[d]); return true }
             if f == [.command] { select(d == 8 ? tabs.count - 1 : d); return true }
         }

@@ -107,7 +107,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let shortcutButton = NSButton(title: "", target: nil, action: nil)
     private let status = NSTextField(labelWithString: "")
     private let hideBox = NSButton(checkboxWithTitle: "Hide when I switch to another app", target: nil, action: nil)
-    private let globalBox = NSButton(checkboxWithTitle: "⌥1–⌥4 work from any app (jump to ChatGPT, Claude, Gemini, Grok)", target: nil, action: nil)
+    private let globalBox = NSButton(checkboxWithTitle: "⌥1–⌥4 from any app open ChatGPT, Claude, Gemini, Grok (press again to hide)", target: nil, action: nil)
     private let loginBox = NSButton(checkboxWithTitle: "Open PopChat at login", target: nil, action: nil)
     private let blockBox = NSButton(checkboxWithTitle: "Block trackers & analytics on chat sites (saves memory/CPU)", target: nil, action: nil)
     private let memoryPopup = NSPopUpButton(frame: .zero, pullsDown: false)
@@ -164,7 +164,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         let s = Store.shared.state.settings
         shortcutButton.title = s.hotkey.display
         hideBox.state = s.hideOnFocusLoss ? .on : .off
-        globalBox.state = s.globalProviderShortcuts ? .on : .off
+        globalBox.state = s.providerHotkeys ? .on : .off
         loginBox.state = SMAppService.mainApp.status == .enabled ? .on : .off
         blockBox.state = s.blockTrackers ? .on : .off
         memoryPopup.selectItem(at: MemoryMode.allCases.firstIndex(of: s.memoryMode) ?? 1)
@@ -202,7 +202,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         case hideBox: Store.shared.state.settings.hideOnFocusLoss = sender.state == .on
         case blockBox: Store.shared.state.settings.blockTrackers = sender.state == .on // applies to newly loaded tabs
         case globalBox:
-            Store.shared.state.settings.globalProviderShortcuts = sender.state == .on
+            Store.shared.state.settings.providerHotkeys = sender.state == .on
             controller?.registerHotKeys()
         case loginBox:
             do {
