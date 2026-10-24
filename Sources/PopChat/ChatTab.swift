@@ -40,6 +40,9 @@ final class ChatTab: NSObject {
     private(set) var webView: WKWebView?
     /// When this tab was last on screen (used by the memory saver).
     var lastViewed = Date()
+    /// Quick Chat's background ChatGPT page: sidebar/header hidden, composer moved off-screen
+    /// (PopChat's own input bar drives it).
+    var quickMode = false
     weak var host: ChatTabHost?
     private var observations: [NSKeyValueObservation] = []
     private var titleProbe: DispatchWorkItem?
@@ -55,7 +58,12 @@ final class ChatTab: NSObject {
 
     func ensureWebView() -> WKWebView {
         if let w = webView { return w }
-        let w = WKWebView(frame: .zero, configuration: WebConfig.make())
+        let config = WebConfig.make()
+        if quickMode {
+            config.userContentController.addUserScript(WKUserScript(source: QuickStyle.script, injectionTime: .atDocumentEnd,
+                                                                    forMainFrameOnly: true))
+        }
+        let w = WKWebView(frame: .zero, configuration: config)
         w.navigationDelegate = self
         w.uiDelegate = self
         w.allowsBackForwardNavigationGestures = true
@@ -70,6 +78,13 @@ final class ChatTab: NSObject {
         let url = URL(string: record.url) ?? record.provider.newChatURL
         w.load(URLRequest(url: url))
         return w
+    }
+
+    /// Turns the Quick Chat page back into a normal ChatGPT page (used when it moves into a tab).
+    func exitQuickMode() {
+        quickMode = false
+        webView?.configuration.userContentController.removeAllUserScripts()
+        webView?.evaluateJavaScript(QuickStyle.removeScript, completionHandler: nil)
     }
 
     func close() {
