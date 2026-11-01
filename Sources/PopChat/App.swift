@@ -114,6 +114,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let status = NSTextField(labelWithString: "")
     private let hideBox = NSButton(checkboxWithTitle: "Hide when I switch to another app", target: nil, action: nil)
     private let globalBox = NSButton(checkboxWithTitle: "⌥1–⌥4 from any app open ChatGPT, Claude, Gemini, Grok (press again to hide)", target: nil, action: nil)
+    private let windowButton = NSButton(title: "", target: nil, action: nil)
+    private let windowClear = NSButton(title: "Clear", target: nil, action: nil)
+    private enum RecordTarget { case quick, window }
+    private var recordTarget = RecordTarget.quick
     private let loginBox = NSButton(checkboxWithTitle: "Open PopChat at login", target: nil, action: nil)
     private let blockBox = NSButton(checkboxWithTitle: "Block trackers & analytics on chat sites (saves memory/CPU)", target: nil, action: nil)
     private let memoryPopup = NSPopUpButton(frame: .zero, pullsDown: false)
@@ -121,7 +125,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     init(controller: HotWindowController) {
         self.controller = controller
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 340),
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: 400),
                           styleMask: [.titled, .closable], backing: .buffered, defer: false)
         super.init()
         window.title = "PopChat Settings"
@@ -129,10 +133,18 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         window.level = .modalPanel
         window.delegate = self
 
-        let label = NSTextField(labelWithString: "Quick Chat shortcut:")
+        let label = NSTextField(labelWithString: "Quick Chat:")
         shortcutButton.bezelStyle = .rounded
         shortcutButton.target = self
-        shortcutButton.action = #selector(record)
+        shortcutButton.action = #selector(recordQuick)
+        let windowLabel = NSTextField(labelWithString: "PopChat window:")
+        windowButton.bezelStyle = .rounded
+        windowButton.target = self
+        windowButton.action = #selector(recordWindow)
+        windowClear.bezelStyle = .rounded
+        windowClear.target = self
+        windowClear.action = #selector(clearWindowHotkey)
+        for l in [label, windowLabel] { l.alignment = .right; l.widthAnchor.constraint(equalToConstant: 110).isActive = true }
         status.textColor = .systemRed
         status.font = .systemFont(ofSize: 11)
         status.lineBreakMode = .byWordWrapping
@@ -145,12 +157,13 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         let memLabel = NSTextField(labelWithString: "Memory saver (never unloads a tab with a draft or a reply in progress):")
         memLabel.font = .systemFont(ofSize: 12)
         let row = NSStackView(views: [label, shortcutButton])
+        let windowRow = NSStackView(views: [windowLabel, windowButton, windowClear])
         let help = NSTextField(wrappingLabelWithString:
-            "In the popup: ⌃⇥ / ⌃⇧⇥ cycle conversations · ⌥1–4 jump to a provider · ⌥⇧1–4 new chat · ⌘T new chat · ⌘L open URL · ⌘W close · ⌘1–9 select tab.")
+            "Quick Chat: ↩ ask · ⇥ new temporary chat / continue the last one · ⌘↩ open as a tab · esc close.\nIn the window: ⌃⇥ / ⌃⇧⇥ cycle conversations · ⌥⇧1–4 new chat · ⌘T new · ⌘L open URL · ⌘W close · ⌘1–9 select tab.")
         help.font = .systemFont(ofSize: 11)
         help.textColor = .secondaryLabelColor
         help.preferredMaxLayoutWidth = 420
-        let stack = NSStackView(views: [row, status, hideBox, globalBox, loginBox, blockBox, memLabel, memoryPopup, help])
+        let stack = NSStackView(views: [row, windowRow, status, globalBox, hideBox, loginBox, blockBox, memLabel, memoryPopup, help])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 10
@@ -169,6 +182,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private func refresh() {
         let s = Store.shared.state.settings
         shortcutButton.title = s.hotkey.display
+        windowButton.title = s.windowHotkey?.display ?? "None (record…)"
+        windowClear.isHidden = s.windowHotkey == nil
         hideBox.state = s.hideOnFocusLoss ? .on : .off
         globalBox.state = s.providerHotkeys ? .on : .off
         loginBox.state = SMAppService.mainApp.status == .enabled ? .on : .off
@@ -181,15 +196,28 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
     }
 
-    @objc private func record() {
-        shortcutButton.title = "Press a shortcut… (esc cancels)"
+    @objc private func recordQuick() { record(.quick) }
+    @objc private func recordWindow() { record(.window) }
+
+    @objc private func clearWindowHotkey() {
+        Store.shared.state.settings.windowHotkey = nil
+        Store.shared.save()
+        controller?.registerHotKeys()
+        refresh()
+    }
+
+    private func record(_ target: RecordTarget) {
+        recordTarget = target
+        (target == .quick ? shortcutButton : windowButton).title = "Press a shortcut… (esc cancels)"
+        if let r = recorder { NSEvent.removeMonitor(r) }
         recorder = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
             guard let self else { return e }
             if e.keyCode == 53 { self.stopRecording(); return nil }
             let mods = e.modifierFlags.intersection([.command, .option, .control])
             let isFKey = (96...122).contains(Int(e.keyCode))
             guard !mods.isEmpty || isFKey else { NSSound.beep(); return nil }
-            Store.shared.state.settings.hotkey = HotKeySpec(event: e)
+            if self.recordTarget == .quick { Store.shared.state.settings.hotkey = HotKeySpec(event: e) }
+            else { Store.shared.state.settings.windowHotkey = HotKeySpec(event: e) }
             Store.shared.save()
             self.controller?.registerHotKeys()
             self.stopRecording()
