@@ -23,6 +23,8 @@ final class HotWindowController: NSObject, ChatTabHost, NSWindowDelegate {
     private var pinned = false
     private var keyMonitor: Any?
     private var toggleHotKey: UInt32?
+    private var quickHotKey: UInt32?
+    private(set) var quick: QuickChatController!
     private var providerHotKeys: [UInt32] = []
     private var memorySaver: MemorySaver?
     private(set) var hotkeyRegistered = false
@@ -40,6 +42,7 @@ final class HotWindowController: NSObject, ChatTabHost, NSWindowDelegate {
         ContentBlocker.load()
         restoreTabs()
         memorySaver = MemorySaver(controller: self)
+        quick = QuickChatController(main: self)
         registerHotKeys()
         installKeyMonitor()
         TestHooks.install(self)
@@ -135,6 +138,7 @@ final class HotWindowController: NSObject, ChatTabHost, NSWindowDelegate {
     }
 
     func show() {
+        if quick?.isShown == true { quick.hide() }
         let t0 = CACurrentMediaTime()
         defer { TestHooks.lastShowMs = (CACurrentMediaTime() - t0) * 1000 }
         let front = NSWorkspace.shared.frontmostApplication
@@ -301,6 +305,17 @@ final class HotWindowController: NSObject, ChatTabHost, NSWindowDelegate {
         updateEmptyState()
     }
 
+    /// Quick Chat ⌘↩: the live temporary-chat page becomes a normal tab (no reload, reply keeps streaming).
+    func adopt(_ tab: ChatTab) {
+        tab.exitQuickMode()
+        tab.host = self
+        if tab.record.title == "Quick Chat" { tab.record.title = "Temporary chat" }
+        tabs.append(tab)
+        updateEmptyState()
+        select(tabs.count - 1)
+        show()
+    }
+
     /// Memory saver: drop the page (its process exits); the tab keeps its URL and reloads when selected.
     func unload(_ tab: ChatTab) {
         guard tab !== currentTab else { return }
@@ -406,11 +421,16 @@ final class HotWindowController: NSObject, ChatTabHost, NSWindowDelegate {
 
     func registerHotKeys() {
         HotKeyCenter.shared.unregister(toggleHotKey)
+        HotKeyCenter.shared.unregister(quickHotKey)
+        toggleHotKey = nil
         providerHotKeys.forEach { HotKeyCenter.shared.unregister($0) }
         providerHotKeys = []
         let settings = Store.shared.state.settings
-        toggleHotKey = HotKeyCenter.shared.register(settings.hotkey) { [weak self] in self?.toggle() }
-        hotkeyRegistered = toggleHotKey != nil
+        quickHotKey = HotKeyCenter.shared.register(settings.hotkey) { [weak self] in self?.quick.toggle() }
+        hotkeyRegistered = quickHotKey != nil
+        if let wk = settings.windowHotkey {
+            toggleHotKey = HotKeyCenter.shared.register(wk) { [weak self] in self?.toggle() }
+        }
         if settings.providerHotkeys {
             let codes = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4]
             for (i, code) in codes.enumerated() {

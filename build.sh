@@ -10,6 +10,7 @@ BIN="$(swift build -c release --arch arm64 --show-bin-path)"
 cp "$BIN/PopChat" "$APP/Contents/MacOS/PopChat"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 [ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"
+cp Resources/logos/chatgpt.png "$APP/Contents/Resources/quickchat-logo.png"
 # Stable designated requirement (bundle id) so macOS privacy grants (microphone/camera) survive rebuilds.
 # Note: without a Developer ID, the keychain still asks once per new build for WebKit's WebCrypto key.
 codesign --force --sign - --entitlements Resources/PopChat.entitlements \

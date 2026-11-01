@@ -66,9 +66,12 @@ struct TabRecord: Codable, Equatable {
 }
 
 struct AppSettings: Codable, Equatable {
+    /// Quick Chat (Spotlight-style ChatGPT temporary chat).
     var hotkey: HotKeySpec = .default
-    var hideOnFocusLoss: Bool = true
+    /// Optional show/hide shortcut for the main PopChat window (⌥1–⌥4 also open it).
+    var windowHotkey: HotKeySpec?
     /// ⌥1–⌥4 from any app: ChatGPT, Claude, Gemini, Grok.
+    var hideOnFocusLoss: Bool = true
     var providerHotkeys: Bool = true
     var animate: Bool = false
     var memoryMode: MemoryMode = .balanced
@@ -79,6 +82,7 @@ struct AppSettings: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         hotkey = (try? c.decode(HotKeySpec.self, forKey: .hotkey)) ?? .default
         hideOnFocusLoss = (try? c.decode(Bool.self, forKey: .hideOnFocusLoss)) ?? true
+        windowHotkey = try? c.decode(HotKeySpec.self, forKey: .windowHotkey)
         providerHotkeys = (try? c.decode(Bool.self, forKey: .providerHotkeys)) ?? true
         animate = (try? c.decode(Bool.self, forKey: .animate)) ?? false
         memoryMode = (try? c.decode(MemoryMode.self, forKey: .memoryMode)) ?? .balanced

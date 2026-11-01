@@ -31,8 +31,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // Rebuilt every time it opens so the state is current.
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        let hk = Store.shared.state.settings.hotkey.display
-        let toggle = NSMenuItem(title: controller.isShown ? "Hide PopChat  (\(hk))" : "Show PopChat  (\(hk))",
+        let st = Store.shared.state.settings
+        let hk = st.hotkey.display
+        let quickItem = NSMenuItem(title: "Quick Chat  (\(hk))", action: #selector(toggleQuick), keyEquivalent: "")
+        quickItem.target = self
+        menu.addItem(quickItem)
+        let wk = st.windowHotkey.map { "  (\($0.display))" } ?? (st.providerHotkeys ? "  (⌥1–⌥4)" : "")
+        let toggle = NSMenuItem(title: (controller.isShown ? "Hide PopChat" : "Show PopChat") + wk,
                                 action: #selector(toggleWindow), keyEquivalent: "")
         toggle.target = self
         menu.addItem(toggle)
@@ -52,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func toggleWindow() { controller.toggle() }
+    @objc func toggleQuick() { controller.quick.toggle() }
 
     @objc func openSettings() {
         if settings == nil { settings = SettingsWindowController(controller: controller) }
@@ -123,7 +129,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         window.level = .modalPanel
         window.delegate = self
 
-        let label = NSTextField(labelWithString: "Show/hide shortcut:")
+        let label = NSTextField(labelWithString: "Quick Chat shortcut:")
         shortcutButton.bezelStyle = .rounded
         shortcutButton.target = self
         shortcutButton.action = #selector(record)
