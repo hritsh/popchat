@@ -364,7 +364,8 @@ final class QuickRootView: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     func setWebView(_ w: WKWebView) {
-        webView?.removeFromSuperview()
+        // The previous page may already live in a main-window tab (⌘↩); only detach it if it's still ours.
+        if let old = webView, old !== w, old.superview === body { old.removeFromSuperview() }
         w.frame = body.bounds
         w.autoresizingMask = [.width, .height]
         w.isHidden = false
