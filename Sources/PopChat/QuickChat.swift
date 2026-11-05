@@ -294,6 +294,7 @@ final class QuickRootView: NSView {
     let chip = ModeChip()
     let body = NSView()
     private let blur = NSVisualEffectView()
+    private let tint = NSView()
     private let logo = NSImageView()
     private let spinner = NSProgressIndicator()
     private let separator = NSView()
@@ -318,6 +319,11 @@ final class QuickRootView: NSView {
         blur.maskImage = Self.mask(radius: Self.radius)
         blur.autoresizingMask = [.width, .height]
         addSubview(blur)
+        // Darken the blur a little so text behind the panel doesn't compete with the input.
+        tint.wantsLayer = true
+        tint.layer?.backgroundColor = NSColor(white: 0.06, alpha: 0.55).cgColor
+        tint.layer?.cornerRadius = Self.radius
+        addSubview(tint, positioned: .above, relativeTo: blur)
 
         let rim = NSView()
         rim.wantsLayer = true
@@ -388,6 +394,7 @@ final class QuickRootView: NSView {
         super.layout()
         let b = bounds
         blur.frame = b
+        tint.frame = b
         rimView?.frame = b
         let barY = b.height - Self.barHeight
         logo.frame = NSRect(x: 20, y: barY + (Self.barHeight - 28) / 2, width: 28, height: 28)
@@ -526,7 +533,7 @@ final class ModeChip: NSView {
     }
 
     override var fittingSize: NSSize {
-        let w = 10 + 14 + 6 + min(label.intrinsicContentSize.width, 190) + 8 + 20 + 6
+        let w = 10 + 14 + 6 + min(label.intrinsicContentSize.width + 4, 194) + 8 + 20 + 6
         return NSSize(width: ceil(w), height: 26)
     }
 
@@ -534,7 +541,7 @@ final class ModeChip: NSView {
         super.layout()
         let h = bounds.height
         icon.frame = NSRect(x: 10, y: (h - 14) / 2, width: 14, height: 14)
-        let lw = min(label.intrinsicContentSize.width, 190)
+        let lw = min(label.intrinsicContentSize.width + 4, 194)
         label.frame = NSRect(x: 30, y: (h - 16) / 2, width: lw, height: 16)
         keycap.frame = NSRect(x: bounds.width - 26, y: (h - 16) / 2, width: 20, height: 16)
     }
