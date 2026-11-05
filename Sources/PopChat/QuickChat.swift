@@ -16,6 +16,13 @@ final class QuickChatController: NSObject, ChatTabHost, NSWindowDelegate, NSText
     private var lastActivity = Date.distantPast
     private var busy = false { didSet { root.setBusy(busy) } }
     private var keyMonitor: Any?
+    /// While the panel sits in "New chat" mode, the page is already switched to a fresh temporary chat
+    /// (so ↩ sends immediately) and the previous conversation is parked here; ⇥ brings it back in-page.
+    private var parkedPath: String?
+    private var ops: [(@escaping () -> Void) -> Void] = []
+    private var opRunning = false
+    private var submitStart: CFTimeInterval = 0
+    private var submitFresh = false
 
     static let tempChatURL = URL(string: "https://chatgpt.com/?temporary-chat=true")!
     /// Re-opening within this window defaults to "Continue"; after it, to a fresh chat.
@@ -134,7 +141,69 @@ final class QuickChatController: NSObject, ChatTabHost, NSWindowDelegate, NSText
         root.setStatus(nil)
         root.needsLayout = true
         resizeToFit(animated: animated)
+        reconcilePage()
     }
+
+    // MARK: Page state (all page operations run one at a time, in order)
+
+    private func enqueue(_ op: @escaping (@escaping () -> Void) -> Void) {
+        ops.append(op)
+        runNextOp()
+    }
+
+    private func runNextOp() {
+        guard !opRunning, !ops.isEmpty else { return }
+        opRunning = true
+        let op = ops.removeFirst()
+        op { [weak self] in
+            self?.opRunning = false
+            self?.runNextOp()
+        }
+    }
+
+    /// Makes the page match the mode: New → fresh temporary chat (previous one parked), Continue → previous one.
+    private func reconcilePage() {
+        enqueue { [weak self] done in
+            guard let self, let w = self.tab.webView else { done(); return }
+            if self.mode == .new, self.hasConversation, self.parkedPath == nil, let url = w.url, url.path.hasPrefix("/c/") {
+                let current = url.path + (url.query.map { "?" + $0 } ?? "")
+                TestHooks.log("quick chat: pre-switch start from \(current)")
+                w.callAsyncJavaScript(Self.newChatJS, arguments: [:], in: nil, in: .page) { [weak self] result in
+                    TestHooks.log("quick chat: pre-switch result \(String(describing: result))")
+                    if ((try? result.get()) as? String) == "ok" { self?.parkedPath = current }
+                    done()
+                }
+            } else if self.mode == .continue, let parked = self.parkedPath {
+                TestHooks.log("quick chat: restore start \(parked)")
+                w.callAsyncJavaScript(Self.restoreJS, arguments: ["path": parked], in: nil, in: .page) { [weak self] result in
+                    TestHooks.log("quick chat: restore result \(String(describing: result))")
+                    self?.parkedPath = nil
+                    if ((try? result.get()) as? String) != "ok" {
+                        TestHooks.log("quick chat: could not restore the previous conversation")
+                        self?.hasConversation = false
+                        self?.mode = .new
+                        self?.applyMode(animated: true)
+                    }
+                    done()
+                }
+            } else {
+                done()
+            }
+        }
+    }
+
+    private static let restoreJS = """
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const want = path.split('?')[0];
+    history.pushState({}, '', path);
+    window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+    const t0 = performance.now();
+    while (performance.now() - t0 < 2500) {
+      if (location.pathname === want && /said:/.test((document.querySelector('main') || document.body).innerText || '')) return 'ok';
+      await sleep(20);
+    }
+    return 'timeout';
+    """
 
     // MARK: Asking
 
@@ -142,6 +211,8 @@ final class QuickChatController: NSObject, ChatTabHost, NSWindowDelegate, NSText
         let text = root.field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !busy else { return }
         let fresh = mode == .new || !hasConversation
+        submitStart = CACurrentMediaTime()
+        submitFresh = fresh
         root.field.stringValue = ""
         busy = true
         root.expanded = true
@@ -151,15 +222,43 @@ final class QuickChatController: NSObject, ChatTabHost, NSWindowDelegate, NSText
         let w = tab.ensureWebView()
         if w.superview !== root.body { root.setWebView(w) }
 
-        let send: () -> Void = { [weak self] in self?.inject(text) }
-        if fresh && !isFreshTemporaryChat(w.url) {
-            w.load(URLRequest(url: Self.tempChatURL))
-            // inject() waits for the composer to appear, so it can start right away.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: send)
-        } else {
-            send()
+        enqueue { [weak self] done in
+            guard let self, let w = self.tab.webView else { done(); return }
+            TestHooks.log("quick chat: submit op start fresh=\(fresh) url=\(w.url?.path ?? "-")")
+            if fresh { self.parkedPath = nil } // sending in New mode abandons the parked conversation
+            guard fresh && !self.isFreshTemporaryChat(w.url) else { self.inject(text, done: done); return }
+            // Not switched yet: do it in-page (ChatGPT's own router, no network reload). Only if that
+            // doesn't take effect do we fall back to loading the page from scratch.
+            w.callAsyncJavaScript(Self.newChatJS, arguments: [:], in: nil, in: .page) { [weak self, weak w] result in
+                guard let self, let w else { done(); return }
+                if ((try? result.get()) as? String) == "ok" {
+                    self.inject(text, done: done)
+                } else {
+                    TestHooks.log("quick chat: in-page new chat failed, reloading")
+                    w.load(URLRequest(url: Self.tempChatURL))
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.inject(text, done: done) }
+                }
+            }
         }
     }
+
+    private static let newChatJS = """
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    if (location.hostname !== 'chatgpt.com') return 'reload';
+    if (location.pathname === '/') return 'ok';
+    history.pushState({}, '', '/?temporary-chat=true');
+    window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+    const t0 = performance.now();
+    while (performance.now() - t0 < 2000) {
+      const txt = (document.querySelector('main') || document.body).innerText || '';
+      if (location.pathname === '/' && document.querySelector('.ProseMirror') && !/You said:|ChatGPT said:/.test(txt)) {
+        await sleep(30);
+        return 'ok';
+      }
+      await sleep(20);
+    }
+    return 'reload';
+    """
 
     private func isFreshTemporaryChat(_ url: URL?) -> Bool {
         guard let url else { return false }
@@ -183,12 +282,15 @@ final class QuickChatController: NSObject, ChatTabHost, NSWindowDelegate, NSText
     return 'enter';
     """
 
-    private func inject(_ text: String) {
-        guard let w = tab.webView else { busy = false; return }
+    private func inject(_ text: String, done: @escaping () -> Void) {
+        guard let w = tab.webView else { busy = false; done(); return }
         w.callAsyncJavaScript(Self.injectJS, arguments: ["text": text], in: nil, in: .page) { [weak self] result in
+            defer { done() }
             guard let self else { return }
             self.busy = false
             let r = (try? result.get()) as? String ?? "error"
+            TestHooks.log(String(format: "quick chat: %@ %@ sent in %.0f ms", self.submitFresh ? "new" : "continue", r,
+                                 (CACurrentMediaTime() - self.submitStart) * 1000))
             switch r {
             case "ok", "enter":
                 self.hasConversation = true
@@ -208,7 +310,16 @@ final class QuickChatController: NSObject, ChatTabHost, NSWindowDelegate, NSText
 
     /// ⌘↩: move this conversation (same page, nothing reloads) into a regular PopChat tab.
     func openAsTab() {
-        guard hasConversation, let main else { NSSound.beep(); return }
+        guard hasConversation, main != nil else { NSSound.beep(); return }
+        if parkedPath != nil { mode = .continue; reconcilePage() } // bring the conversation back first
+        enqueue { [weak self] done in
+            self?.moveToTab()
+            done()
+        }
+    }
+
+    private func moveToTab() {
+        guard hasConversation, let main else { return }
         let moved = tab
         tab = Self.makeTab()
         tab.host = self
@@ -303,7 +414,9 @@ final class QuickRootView: NSView {
     private let status = NSTextField(labelWithString: "")
     private weak var webView: WKWebView?
 
-    var expanded = false { didSet { body.isHidden = !expanded; separator.isHidden = !expanded
+    /// Collapsed, the answer view is parked just outside the panel rather than hidden, so WebKit keeps the
+    /// page "visible" (unthrottled) while you type and a new chat can start instantly.
+    var expanded = false { didSet { separator.isHidden = !expanded
         footer.isHidden = !expanded; privacy.isHidden = !expanded } }
 
     var preferredSize: NSSize {
@@ -405,7 +518,9 @@ final class QuickRootView: NSView {
         let fieldH: CGFloat = 30
         field.frame = NSRect(x: 60, y: barY + (Self.barHeight - fieldH) / 2 - 1, width: chip.frame.minX - 60 - 14, height: fieldH)
         separator.frame = NSRect(x: 0, y: barY - 1, width: b.width, height: 1)
-        body.frame = NSRect(x: 0, y: Self.footerHeight, width: b.width, height: max(0, barY - 1 - Self.footerHeight))
+        body.frame = expanded
+            ? NSRect(x: 0, y: Self.footerHeight, width: b.width, height: max(0, barY - 1 - Self.footerHeight))
+            : NSRect(x: 0, y: -Self.bodyHeight - 40, width: b.width, height: Self.bodyHeight)
         footer.frame = NSRect(x: 18, y: 7, width: b.width * 0.62, height: 16)
         privacy.frame = NSRect(x: b.width * 0.55, y: 7, width: b.width * 0.45 - 18, height: 16)
         status.frame = NSRect(x: 20, y: body.frame.midY - 10, width: b.width - 40, height: 20)
