@@ -26,6 +26,9 @@ enum TestHooks {
                 "appActive": NSApp.isActive,
                 "frontmost": NSWorkspace.shared.frontmostApplication?.localizedName ?? "",
                 "selected": c.selected,
+                "quick": ["visible": c.quick.panel.isVisible, "key": c.quick.panel.isKeyWindow, "frame": NSStringFromRect(c.quick.panel.frame),
+                          "hasConversation": c.quick.hasConversation, "mode": c.quick.mode == .new ? "new" : "continue",
+                          "url": c.quick.tab.webView?.url?.absoluteString ?? "", "title": c.quick.tab.record.title],
                 "lastShowMs": lastShowMs,
                 "firstResponder": String(describing: type(of: c.window.firstResponder as Any)),
                 "tabs": c.tabs.map { ["title": $0.record.title, "url": $0.record.url, "provider": $0.provider.rawValue,
@@ -44,7 +47,7 @@ enum TestHooks {
         // Evaluate JS (read from <file>.js) in the selected tab; result goes to <file>.out
         DistributedNotificationCenter.default().addObserver(forName: .init("app.popchat.eval"), object: nil, queue: .main) { _ in
             let idx = (try? String(contentsOfFile: path + ".tab", encoding: .utf8)).flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
-            let tab = idx.flatMap { c.tabs.indices.contains($0) ? c.tabs[$0] : nil } ?? c.currentTab
+            let tab = idx == -1 ? c.quick.tab : (idx.flatMap { c.tabs.indices.contains($0) ? c.tabs[$0] : nil } ?? c.currentTab)
             guard let js = try? String(contentsOfFile: path + ".js", encoding: .utf8), let w = tab?.webView else { return }
             w.evaluateJavaScript(js) { r, e in
                 let out = e.map { "ERROR: \($0)" } ?? String(describing: r ?? "nil")

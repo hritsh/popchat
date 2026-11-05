@@ -15,14 +15,24 @@ Native Swift/AppKit + the system WebKit. No Electron, no API keys. The app binar
 ## Keys
 | Key | Action |
 |---|---|
-| ⌥Space (configurable) | show / hide from any app; hiding returns focus to the previous app |
+| ⌥Space (configurable) | **Quick Chat**: Spotlight-style bar backed by a ChatGPT temporary chat |
+| ⌥1 ⌥2 ⌥3 ⌥4 | from any app: open PopChat on ChatGPT / Claude / Gemini / Grok (most recent tab; opens one if none). Press the same key again to hide |
 | ⌃⇥ / ⌃⇧⇥ | next / previous conversation (wraps; works while typing) |
-| ⌥1 ⌥2 ⌥3 ⌥4 | jump to ChatGPT / Claude / Gemini / Grok (press again to cycle that provider's tabs; opens one if none) |
 | ⌥⇧1–4 | new chat on that provider |
 | ⌘T / ⌘W | new chat (same provider) / close tab |
 | ⌘L | open a conversation URL (pre-fills from the clipboard) |
 | ⌘1–9, ⌘⇧[ ] | select tab |
 | ⌘R, ⌘[ ⌘], ⌘= ⌘- ⌘0 | reload, back/forward, zoom |
+
+An optional separate show/hide shortcut for the window can be recorded in Settings.
+
+### Quick Chat
+Type a question and press ↩. The answer streams in below, rendered by ChatGPT itself (markdown, code, images).
+It runs in a **temporary chat**, so nothing lands in your ChatGPT history or memory. The page stays loaded in the background.
+- **⇥** (or clicking the chip) toggles between **New chat** (a fresh temporary chat) and **Continue** (the previous one).
+  Re-opening within 5 minutes defaults to Continue.
+- **⌘↩** moves the conversation into a regular PopChat tab without reloading it. **esc** closes.
+- Temporary chats can't be reopened after PopChat quits, so a moved tab reopens as a fresh temporary chat after a relaunch.
 
 Drag tabs to reorder; middle-click closes. The pin button keeps the window open when you click another app.
 ⌘-clicking a conversation link opens it as a new tab. External links open in your default browser.
