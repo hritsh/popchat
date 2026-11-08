@@ -18,6 +18,14 @@ enum WebConfig {
         return "18.0"
     }()
 
+    /// Calls a private boolean WKPreferences setter if this WebKit has it (no-op otherwise).
+    static func setPrivatePreference(_ prefs: WKPreferences, _ selectorName: String, _ value: Bool) {
+        let sel = NSSelectorFromString(selectorName)
+        guard prefs.responds(to: sel), let m = class_getInstanceMethod(type(of: prefs), sel) else { return }
+        typealias Setter = @convention(c) (AnyObject, Selector, Bool) -> Void
+        unsafeBitCast(method_getImplementation(m), to: Setter.self)(prefs, sel, value)
+    }
+
     static func make() -> WKWebViewConfiguration {
         let c = WKWebViewConfiguration()
         c.websiteDataStore = .default() // persistent cookies/localStorage in ~/Library/WebKit/<bundle id>
@@ -60,6 +68,10 @@ final class ChatTab: NSObject {
         if let w = webView { return w }
         let config = WebConfig.make()
         if quickMode {
+            // Let the warm Quick Chat page finish loading while its panel is hidden. WebKit normally
+            // throttles/suspends hidden pages, which made the first question wait seconds for the composer.
+            WebConfig.setPrivatePreference(config.preferences, "_setHiddenPageDOMTimerThrottlingEnabled:", false)
+            WebConfig.setPrivatePreference(config.preferences, "_setPageVisibilityBasedProcessSuppressionEnabled:", false)
             config.userContentController.addUserScript(WKUserScript(source: QuickStyle.script, injectionTime: .atDocumentEnd,
                                                                     forMainFrameOnly: true))
         }
