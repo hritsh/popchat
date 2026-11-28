@@ -424,7 +424,16 @@ final class QuickChatController: NSObject, ChatTabHost, NSWindowDelegate, NSText
     private func revealWeb() {
         awaitingReply = false
         stopReplyPolling()
-        if root.showWeb() { TestHooks.log("quick chat: revealed ChatGPT renderer (rich: \(replyIsRich))") }
+        guard root.showWeb() else { return }
+        TestHooks.log("quick chat: revealed ChatGPT renderer (rich: \(replyIsRich))")
+        // The page was covered while the reply started, so ChatGPT may not have followed it down.
+        tab.webView?.evaluateJavaScript("""
+        (() => {
+          const host = document.querySelector('[data-mcp-app-scroll-host]') ??
+            [...document.querySelectorAll('main *')].find(e => e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+          host?.scrollTo({ top: host.scrollHeight });
+        })()
+        """)
     }
 
     /// Move the live conversation into a regular tab without a reload.
