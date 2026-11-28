@@ -28,9 +28,10 @@ An optional separate show/hide shortcut for the window can be recorded in Settin
 
 ### Quick Chat
 Type a question and press ↩. The answer streams in below, rendered by ChatGPT itself (markdown, code, images).
-It runs in a **temporary chat**, so nothing lands in your ChatGPT history or memory. The page stays loaded in the background.
-- **⇥** (or clicking the chip) toggles between **New chat** (a fresh temporary chat) and **Continue** (the previous one).
+It runs in a **temporary chat**, so nothing lands in your ChatGPT history or memory. By default, the chat page loads when you submit your first message. Enable **Preload Quick Chat at launch** in Settings to load it in the background at startup. Later new chats reuse the loaded page when ChatGPT supports switching in place.
+- **⇥** (or clicking the chip) toggles between **New chat** and **Continue** (the previous one).
   Re-opening within 5 minutes defaults to Continue.
+- **⇧⇥** (or clicking the adjacent button) chooses **Temporary** or **Saved** for your next new chat. Saved chats appear in ChatGPT history.
 - **⌘↩** moves the conversation into a regular PopChat tab without reloading it. **esc** closes.
 - Temporary chats can't be reopened after PopChat quits, so a moved tab reopens as a fresh temporary chat after a relaunch.
 
@@ -38,6 +39,7 @@ Drag the grip to move either PopChat window. Drag tabs to reorder; middle-click 
 ⌘-clicking a conversation link opens it as a new tab. External links open in your default browser.
 
 ## Memory
+- **Render plain Quick Chat replies as native text** (Settings, off by default) previews extracted reply text. ChatGPT still runs in WebKit, and PopChat reads the DOM only while the preview is visible and active. Rich replies stay in ChatGPT’s renderer so images, diagrams, and interactive layouts retain their original behavior.
 - **Memory saver** (Settings): *Balanced* (default) unloads background conversations after 5 min, keeping at most 3 loaded.
   *Maximum* keeps only the current one. Tabs with an unsent draft, a reply still streaming or playing media are
   never unloaded. Unloaded tabs reload from their saved URL when selected.

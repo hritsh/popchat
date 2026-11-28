@@ -27,7 +27,7 @@ enum TestHooks {
                 "frontmost": NSWorkspace.shared.frontmostApplication?.localizedName ?? "",
                 "selected": c.selected,
                 "quick": ["visible": c.quick.panel.isVisible, "key": c.quick.panel.isKeyWindow, "frame": NSStringFromRect(c.quick.panel.frame),
-                          "hasConversation": c.quick.hasConversation, "mode": c.quick.mode == .new ? "new" : "continue",
+                          "hasConversation": c.quick.hasConversation, "temporary": c.quick.displayedChatIsTemporary, "mode": c.quick.mode == .new ? "new" : "continue",
                           "url": c.quick.tab.webView?.url?.absoluteString ?? "", "title": c.quick.tab.record.title],
                 "lastShowMs": lastShowMs,
                 "firstResponder": String(describing: type(of: c.window.firstResponder as Any)),

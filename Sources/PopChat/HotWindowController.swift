@@ -321,11 +321,10 @@ final class HotWindowController: NSObject, ChatTabHost, NSWindowDelegate {
         updateEmptyState()
     }
 
-    /// Quick Chat ⌘↩: the live temporary-chat page becomes a normal tab (no reload, reply keeps streaming).
+    /// Quick Chat ⌘↩: the live page becomes a normal tab, keeping the reply streaming.
     func adopt(_ tab: ChatTab) {
         tab.exitQuickMode()
         tab.host = self
-        if tab.record.title == "Quick Chat" { tab.record.title = "Temporary chat" }
         tabs.append(tab)
         updateEmptyState()
         select(tabs.count - 1)

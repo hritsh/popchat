@@ -19,14 +19,6 @@ enum WebConfig {
         return "18.0"
     }()
 
-    /// Calls a private boolean WKPreferences setter if this WebKit has it (no-op otherwise).
-    static func setPrivatePreference(_ prefs: WKPreferences, _ selectorName: String, _ value: Bool) {
-        let sel = NSSelectorFromString(selectorName)
-        guard prefs.responds(to: sel), let m = class_getInstanceMethod(type(of: prefs), sel) else { return }
-        typealias Setter = @convention(c) (AnyObject, Selector, Bool) -> Void
-        unsafeBitCast(method_getImplementation(m), to: Setter.self)(prefs, sel, value)
-    }
-
     static func make() -> WKWebViewConfiguration {
         let c = WKWebViewConfiguration()
         c.websiteDataStore = .default() // persistent cookies/localStorage in ~/Library/WebKit/<bundle id>
@@ -52,6 +44,7 @@ final class ChatTab: NSObject {
     /// Quick Chat's background ChatGPT page: sidebar/header hidden, composer moved off-screen
     /// (PopChat's own input bar drives it).
     var quickMode = false
+    var onQuickPageCommit: ((Bool) -> Void)?
     weak var host: ChatTabHost?
     private var observations: [NSKeyValueObservation] = []
     private var titleProbe: DispatchWorkItem?
@@ -69,10 +62,6 @@ final class ChatTab: NSObject {
         if let w = webView { return w }
         let config = WebConfig.make()
         if quickMode {
-            // Let the warm Quick Chat page finish loading while its panel is hidden. WebKit normally
-            // throttles/suspends hidden pages, which made the first question wait seconds for the composer.
-            WebConfig.setPrivatePreference(config.preferences, "_setHiddenPageDOMTimerThrottlingEnabled:", false)
-            WebConfig.setPrivatePreference(config.preferences, "_setPageVisibilityBasedProcessSuppressionEnabled:", false)
             config.userContentController.addUserScript(WKUserScript(source: QuickStyle.script, injectionTime: .atDocumentEnd,
                                                                     forMainFrameOnly: true))
         }
@@ -197,6 +186,20 @@ extension ChatTab: WKNavigationDelegate {
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         webView.reload()
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        finishQuickPageLoad(true)
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        finishQuickPageLoad(false)
+    }
+
+    private func finishQuickPageLoad(_ committed: Bool) {
+        let completion = onQuickPageCommit
+        onQuickPageCommit = nil
+        completion?(committed)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

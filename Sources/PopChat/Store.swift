@@ -75,6 +75,8 @@ struct AppSettings: Codable, Equatable {
     var providerHotkeys: Bool = true
     var animate: Bool = false
     var memoryMode: MemoryMode = .balanced
+    var nativeQuickReplies = false
+    var preloadQuickChat = false
     var blockTrackers: Bool = true
 
     init() {}
@@ -87,6 +89,8 @@ struct AppSettings: Codable, Equatable {
         animate = (try? c.decode(Bool.self, forKey: .animate)) ?? false
         memoryMode = (try? c.decode(MemoryMode.self, forKey: .memoryMode)) ?? .balanced
         blockTrackers = (try? c.decode(Bool.self, forKey: .blockTrackers)) ?? true
+        preloadQuickChat = (try? c.decode(Bool.self, forKey: .preloadQuickChat)) ?? false
+        nativeQuickReplies = (try? c.decode(Bool.self, forKey: .nativeQuickReplies)) ?? false
     }
 }
 

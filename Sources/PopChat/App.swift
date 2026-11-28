@@ -120,12 +120,14 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private var recordTarget = RecordTarget.quick
     private let loginBox = NSButton(checkboxWithTitle: "Open PopChat at login", target: nil, action: nil)
     private let blockBox = NSButton(checkboxWithTitle: "Block trackers & analytics on chat sites (saves memory/CPU)", target: nil, action: nil)
+    private let preloadQuickChatBox = NSButton(checkboxWithTitle: "Preload Quick Chat at launch (uses memory while idle)", target: nil, action: nil)
+    private let nativeRepliesBox = NSButton(checkboxWithTitle: "Render plain Quick Chat replies as native text (experimental)", target: nil, action: nil)
     private let memoryPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private var recorder: Any?
 
     init(controller: HotWindowController) {
         self.controller = controller
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: 400),
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: 450),
                           styleMask: [.titled, .closable], backing: .buffered, defer: false)
         super.init()
         window.title = "PopChat Settings"
@@ -150,7 +152,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         status.lineBreakMode = .byWordWrapping
         status.maximumNumberOfLines = 3
         status.preferredMaxLayoutWidth = 420
-        for b in [hideBox, globalBox, loginBox, blockBox] { b.target = self; b.action = #selector(toggled(_:)) }
+        for b in [hideBox, globalBox, loginBox, blockBox, preloadQuickChatBox, nativeRepliesBox] { b.target = self; b.action = #selector(toggled(_:)) }
         memoryPopup.addItems(withTitles: MemoryMode.allCases.map(\.title))
         memoryPopup.target = self
         memoryPopup.action = #selector(memoryChanged)
@@ -159,11 +161,11 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         let row = NSStackView(views: [label, shortcutButton])
         let windowRow = NSStackView(views: [windowLabel, windowButton, windowClear])
         let help = NSTextField(wrappingLabelWithString:
-            "Quick Chat: ↩ ask · ⇥ new temporary chat / continue the last one · ⌘↩ open as a tab · esc close.\nIn the window: ⌃⇥ / ⌃⇧⇥ cycle conversations · ⌥⇧1–4 new chat · ⌘T new · ⌘L open URL · ⌘W close · ⌘1–9 select tab.")
+            "Quick Chat: ↩ ask · ⇥ new / continue · ⇧⇥ temporary / saved · ⌘↩ open as a tab · esc close.\nIn the window: ⌃⇥ / ⌃⇧⇥ cycle conversations · ⌥⇧1–4 new chat · ⌘T new · ⌘L open URL · ⌘W close · ⌘1–9 select tab.")
         help.font = .systemFont(ofSize: 11)
         help.textColor = .secondaryLabelColor
         help.preferredMaxLayoutWidth = 420
-        let stack = NSStackView(views: [row, windowRow, status, globalBox, hideBox, loginBox, blockBox, memLabel, memoryPopup, help])
+        let stack = NSStackView(views: [row, windowRow, status, globalBox, hideBox, loginBox, blockBox, preloadQuickChatBox, nativeRepliesBox, memLabel, memoryPopup, help])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 10
@@ -188,6 +190,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         globalBox.state = s.providerHotkeys ? .on : .off
         loginBox.state = SMAppService.mainApp.status == .enabled ? .on : .off
         blockBox.state = s.blockTrackers ? .on : .off
+        preloadQuickChatBox.state = s.preloadQuickChat ? .on : .off
+        nativeRepliesBox.state = s.nativeQuickReplies ? .on : .off
         memoryPopup.selectItem(at: MemoryMode.allCases.firstIndex(of: s.memoryMode) ?? 1)
         if controller?.hotkeyRegistered == false {
             status.stringValue = "\(s.hotkey.display) is already registered by another app (for example the ChatGPT desktop app's launcher). Pick another shortcut or change it there."
@@ -233,6 +237,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     @objc private func toggled(_ sender: NSButton) {
         switch sender {
+        case preloadQuickChatBox:
+            Store.shared.state.settings.preloadQuickChat = sender.state == .on
+            controller?.quick.updatePreloadSetting()
+        case nativeRepliesBox:
+            Store.shared.state.settings.nativeQuickReplies = sender.state == .on
+            controller?.quick.updateReplyPreviewSetting()
         case hideBox: Store.shared.state.settings.hideOnFocusLoss = sender.state == .on
         case blockBox: Store.shared.state.settings.blockTrackers = sender.state == .on // applies to newly loaded tabs
         case globalBox:
