@@ -8,8 +8,7 @@ Native Swift/AppKit + the system WebKit. No Electron, no API keys. The app binar
 - From source: `./build.sh`, which produces `build/PopChat.app` (needs Xcode / Swift 5.9+, macOS 14+).
   Regenerate the icon with `swift tools/make_icon.swift`.
 - First run: sign in on each tab. Sessions persist in `~/Library/WebKit/app.popchat.PopChat`.
-  macOS may ask once for keychain access to "WebCrypto master key": click **Always Allow**.
-  It asks again after each *rebuild*, because ad-hoc-signed apps are identified by hash.
+  PopChat gives WebKit its own WebCrypto key (`~/Library/Application Support/PopChat/webcrypto-master.key`, readable only by you), so macOS no longer asks for keychain access.
 - Open at login: Settings (menu-bar icon → Settings…).
 
 ## Keys
