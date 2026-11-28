@@ -14,6 +14,8 @@ final class TabStripView: NSView {
     var pinned = false { didSet { pinButton.contentTintColor = pinned ? .controlAccentColor : .secondaryLabelColor
         pinButton.image = NSImage(systemSymbolName: pinned ? "pin.fill" : "pin", accessibilityDescription: "Pin") } }
 
+    var onWindowDrag: (() -> Void)?
+    private let dragHandle = WindowDragHandle()
     private var tabViews: [TabItemView] = []
     private let plusButton = NSButton()
     private let pinButton = NSButton()
@@ -33,6 +35,8 @@ final class TabStripView: NSView {
             b.target = self
             addSubview(b)
         }
+        addSubview(dragHandle)
+        dragHandle.onDrag = { [weak self] in self?.onWindowDrag?() }
         plusButton.action = #selector(plusClicked)
         pinButton.action = #selector(pinClicked)
         plusButton.setAccessibilityLabel("New tab")
@@ -42,6 +46,11 @@ final class TabStripView: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     override var mouseDownCanMoveWindow: Bool { false }
+
+    override func mouseDown(with event: NSEvent) {
+        onWindowDrag?()
+        window?.performDrag(with: event)
+    }
 
     @objc private func plusClicked() { onPlus?(plusButton) }
     @objc private func pinClicked() { onPin?() }
@@ -56,6 +65,7 @@ final class TabStripView: NSView {
             return v
         }
         updateSelection()
+        addSubview(dragHandle, positioned: .above, relativeTo: nil)
         needsLayout = true
     }
 
@@ -68,7 +78,7 @@ final class TabStripView: NSView {
         let h = bounds.height
         let buttonW: CGFloat = 26
         pinButton.frame = NSRect(x: bounds.maxX - buttonW - 6, y: 2, width: buttonW, height: h - 4)
-        let available = bounds.width - 8 - (buttonW * 2 + 14)
+        let available = bounds.width - 8 - (buttonW * 3 + 14)
         let count = CGFloat(max(tabViews.count, 1))
         let w = min(200, max(56, (available - (count - 1) * 4) / count))
         var x: CGFloat = 8
@@ -76,7 +86,8 @@ final class TabStripView: NSView {
             v.frame = NSRect(x: x, y: 4, width: w, height: h - 7)
             x += w + 4
         }
-        plusButton.frame = NSRect(x: min(x, bounds.maxX - buttonW * 2 - 12), y: 2, width: buttonW, height: h - 4)
+        plusButton.frame = NSRect(x: min(x, bounds.maxX - buttonW * 3 - 12), y: 2, width: buttonW, height: h - 4)
+        dragHandle.frame = NSRect(x: bounds.maxX - buttonW * 2 - 9, y: 0, width: buttonW, height: h)
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -95,6 +106,33 @@ final class TabStripView: NSView {
         let to = max(0, min(tabViews.count - 1, Int((x - 8) / w)))
         if to != from { draggingIndex = to; onMove?(from, to) }
     }
+}
+
+final class WindowDragHandle: NSView {
+    var onDrag: (() -> Void)?
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        toolTip = "Drag to move window"
+        let grip = NSImageView(image: NSImage(systemSymbolName: "line.3.horizontal",
+                                             accessibilityDescription: "Move window") ?? NSImage())
+        grip.contentTintColor = .secondaryLabelColor
+        grip.frame = NSRect(x: 6, y: 8, width: 14, height: 14)
+        addSubview(grip)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        super.hitTest(point) == nil ? nil : self
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        onDrag?()
+        window?.performDrag(with: event)
+    }
+
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
 }
 
 final class TabItemView: NSView {

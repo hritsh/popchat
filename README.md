@@ -34,7 +34,7 @@ It runs in a **temporary chat**, so nothing lands in your ChatGPT history or mem
 - **⌘↩** moves the conversation into a regular PopChat tab without reloading it. **esc** closes.
 - Temporary chats can't be reopened after PopChat quits, so a moved tab reopens as a fresh temporary chat after a relaunch.
 
-Drag tabs to reorder; middle-click closes. The pin button keeps the window open when you click another app.
+Drag the grip to move either PopChat window. Drag tabs to reorder; middle-click closes. The pin button keeps the window open when you click another app.
 ⌘-clicking a conversation link opens it as a new tab. External links open in your default browser.
 
 ## Memory

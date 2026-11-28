@@ -21,6 +21,7 @@ final class HotWindowController: NSObject, ChatTabHost, NSWindowDelegate {
     private var lastUsed: [UUID: Date] = [:]
     private var previousApp: NSRunningApplication?
     private var pinned = false
+    private var wasDragged = false
     private var keyMonitor: Any?
     private var toggleHotKey: UInt32?
     private var quickHotKey: UInt32?
@@ -55,6 +56,7 @@ final class HotWindowController: NSObject, ChatTabHost, NSWindowDelegate {
     private func buildWindow() {
         window.isReleasedWhenClosed = false
         window.isFloatingPanel = true
+        window.isMovable = true
         window.hidesOnDeactivate = false
         window.becomesKeyOnlyIfNeeded = false
         window.backgroundColor = .clear
@@ -88,6 +90,7 @@ final class HotWindowController: NSObject, ChatTabHost, NSWindowDelegate {
         }
         layoutRoot()
 
+        strip.onWindowDrag = { [weak self] in self?.wasDragged = true }
         strip.onSelect = { [weak self] in self?.select($0) }
         strip.onClose = { [weak self] in self?.closeTab(at: $0) }
         strip.onMove = { [weak self] in self?.moveTab(from: $0, to: $1) }
@@ -116,11 +119,15 @@ final class HotWindowController: NSObject, ChatTabHost, NSWindowDelegate {
         return NSRect(x: (vf.midX - w / 2).rounded(), y: vf.maxY - h, width: w, height: h)
     }
 
-    /// Called by resize handles: keeps the window pinned to the top edge and horizontally centred.
+    /// Resize around the current horizontal center while keeping the top edge fixed.
     func resize(width: CGFloat?, height: CGFloat?) {
         guard let vf = window.screen?.visibleFrame else { return }
         var f = window.frame
-        if let width { let w = max(window.minSize.width, min(vf.width, width)); f.origin.x = (vf.midX - w / 2).rounded(); f.size.width = w }
+        if let width {
+            let w = max(window.minSize.width, min(vf.width, width))
+            f.origin.x = min(max(vf.minX, (f.midX - w / 2).rounded()), vf.maxX - w)
+            f.size.width = w
+        }
         if let height { let h = max(window.minSize.height, min(vf.height, height)); f.origin.y = f.maxY - h; f.size.height = h }
         window.setFrame(f, display: true)
     }
@@ -143,7 +150,9 @@ final class HotWindowController: NSObject, ChatTabHost, NSWindowDelegate {
         defer { TestHooks.lastShowMs = (CACurrentMediaTime() - t0) * 1000 }
         let front = NSWorkspace.shared.frontmostApplication
         if let front, front.processIdentifier != ProcessInfo.processInfo.processIdentifier { previousApp = front }
-        if !window.isVisible { window.setFrame(targetFrame(), display: false) }
+        if !window.isVisible && (!wasDragged || window.screen == nil) {
+            window.setFrame(targetFrame(), display: false)
+        }
         if currentTab == nil && !tabs.isEmpty { select(0) }
         if let tab = currentTab, !tab.isLoaded { attach(tab) }
         window.alphaValue = 1
