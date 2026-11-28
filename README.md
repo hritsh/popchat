@@ -9,6 +9,7 @@ Native Swift/AppKit + the system WebKit. No Electron, no API keys. The app binar
   Regenerate the icon with `swift tools/make_icon.swift`.
 - First run: sign in on each tab. Sessions persist in `~/Library/WebKit/app.popchat.PopChat`.
   PopChat gives WebKit its own WebCrypto key (`~/Library/Application Support/PopChat/webcrypto-master.key`, readable only by you), so macOS no longer asks for keychain access.
+  `build.sh` signs with a local certificate named **PopChat Local Signing** if it exists in your login keychain, and signs ad hoc otherwise. Either works.
 - Open at login: Settings (menu-bar icon → Settings…).
 
 ## Keys
