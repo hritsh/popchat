@@ -279,6 +279,12 @@ final class QuickChatController: NSObject, ChatTabHost, NSWindowDelegate, NSText
     ed.focus();
     document.execCommand('selectAll', false, null);
     document.execCommand('insertText', false, text);
+    // A page that loaded in the background may not take execCommand input; ProseMirror accepts a paste.
+    if (!ed.innerText.trim()) {
+      const data = new DataTransfer();
+      data.setData('text/plain', text);
+      ed.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    }
     for (let i = 0; i < 60; i++) {
       const b = document.querySelector('button[data-testid="send-button"], button[aria-label^="Send"]');
       if (b && !b.disabled) {
@@ -288,14 +294,36 @@ final class QuickChatController: NSObject, ChatTabHost, NSWindowDelegate, NSText
       }
       await sleep(50);
     }
-    return 'error';
+    return ed.innerText.trim() ? 'no-send' : 'no-input';
     """
 
-    private func inject(_ text: String, fresh: Bool, temporary: Bool) {
+    private func inject(_ text: String, fresh: Bool, temporary: Bool, retried: Bool = false) {
         guard let w = tab.webView else { finish("error", text: text, temporary: temporary); return }
+        // Give the page keyboard focus so the editor accepts input; finish() hands focus back to the field.
+        if panel.isKeyWindow { panel.makeFirstResponder(w) }
         w.callAsyncJavaScript(Self.injectJS, arguments: ["text": text, "fresh": fresh, "temporary": temporary],
                               in: nil, in: .page) { [weak self] result in
-            self?.finish((try? result.get()) as? String ?? "error", text: text, temporary: temporary)
+            guard let self else { return }
+            let outcome: String
+            switch result {
+            case .success(let value): outcome = value as? String ?? "error"
+            case .failure(let error): outcome = "error"; TestHooks.log("quick chat: inject threw \(error)")
+            }
+            TestHooks.log("quick chat: inject result \(outcome) (fresh: \(fresh), retried: \(retried), url: \(w.url?.absoluteString ?? "-"))")
+            // A stale or half-hydrated page can refuse the prompt; one clean load usually fixes it.
+            if outcome != "ok", outcome != "signin", !retried {
+                let destination = fresh ? Self.newChatURL(temporary: temporary) : w.url
+                if let destination {
+                    self.tab.onQuickPageCommit = { [weak self] loaded in
+                        guard let self else { return }
+                        if loaded { self.inject(text, fresh: fresh, temporary: temporary, retried: true) }
+                        else { self.finish("error", text: text, temporary: temporary) }
+                    }
+                    w.load(URLRequest(url: destination))
+                    return
+                }
+            }
+            self.finish(outcome, text: text, temporary: temporary)
         }
     }
 
