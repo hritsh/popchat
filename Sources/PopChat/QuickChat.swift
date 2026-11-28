@@ -362,6 +362,11 @@ final class QuickChatController: NSObject, ChatTabHost, NSWindowDelegate, NSText
 
     // MARK: ChatTabHost
 
+    func dismissForExternalLink() {
+        main?.dismissForExternalLink()
+        hide()
+    }
+
     func chatTabDidChange(_ tab: ChatTab) {
         if tab === self.tab { root.chip.configure(mode: mode, available: hasConversation,
                                                   conversationTitle: tab.record.title == "New chat" ? nil : tab.record.title) }

@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 protocol ChatTabHost: AnyObject {
     var hostWindow: NSWindow? { get }
+    func dismissForExternalLink()
     func chatTabDidChange(_ tab: ChatTab)
     func chatTab(_ tab: ChatTab, openInNewTab url: URL)
 }
@@ -244,19 +245,24 @@ final class SharedWebDelegate: NSObject, WKDownloadDelegate {
     static let shared = SharedWebDelegate()
     private var popups: Set<PopupWindow> = []
 
+    private func openExternally(_ url: URL, host: ChatTabHost?) {
+        host?.dismissForExternalLink()
+        NSWorkspace.shared.open(url)
+    }
+
     func policy(for action: WKNavigationAction, in webView: WKWebView, host: ChatTabHost?,
                 tab: ChatTab?) -> WKNavigationActionPolicy {
         if action.shouldPerformDownload { return .download }
         guard let url = action.request.url else { return .allow }
         let scheme = url.scheme?.lowercased() ?? ""
         if !["http", "https", "about", "blob", "data", "file"].contains(scheme) {
-            NSWorkspace.shared.open(url) // mailto:, tel:, app links…
+            openExternally(url, host: host) // mailto:, tel:, app links…
             return .cancel
         }
         let isMainFrame = action.targetFrame?.isMainFrame ?? true
         // User clicked a link that leaves the chat sites: hand it to the default browser (Cra).
         if isMainFrame, action.navigationType == .linkActivated, !LinkPolicy.staysInApp(url) {
-            NSWorkspace.shared.open(url)
+            openExternally(url, host: host)
             return .cancel
         }
         // ⌘-click on a conversation link → open as another PopChat tab.
@@ -273,7 +279,7 @@ final class SharedWebDelegate: NSObject, WKDownloadDelegate {
         let url = action.request.url
         if let url, url.scheme?.hasPrefix("http") == true {
             if !LinkPolicy.staysInApp(url) {
-                NSWorkspace.shared.open(url) // target=_blank citation/source links
+                openExternally(url, host: host) // target=_blank citation/source links
                 return nil
             }
             if action.navigationType == .linkActivated, Provider.detect(url) != nil, let tab, let host {

@@ -161,6 +161,13 @@ final class HotWindowController: NSObject, ChatTabHost, NSWindowDelegate {
         onStateChange?()
     }
 
+    func dismissForExternalLink() {
+        guard window.isVisible else { return }
+        currentTab?.lastViewed = Date()
+        window.orderOut(nil)
+        onStateChange?()
+    }
+
     func hide() {
         TestHooks.log("hide")
         currentTab?.lastViewed = Date()
